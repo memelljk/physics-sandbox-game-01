@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinisi Builder — Physics Sandbox</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #0b1526; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #eef4ff; }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+    background: linear-gradient(180deg, #14263f, #0e1c30);
+    border-bottom: 2px solid #2a4a6b; flex: 0 0 auto; flex-wrap: wrap;
+  }
+  header h1 { font-size: 18px; letter-spacing: .5px; color: #ffd166; white-space: nowrap; }
+  header h1 small { display: block; font-size: 10px; color: #9fc3e8; letter-spacing: 1px; font-weight: 600; }
+  .tool {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    min-width: 58px; padding: 5px 6px; border-radius: 8px; cursor: pointer;
+    background: #1b3350; border: 2px solid #33517a; color: #dceaff;
+    font-size: 11px; font-weight: 700; user-select: none;
+  }
+  .tool:hover { background: #25456b; }
+  .tool.active { background: #ffd166; color: #1a2b00; border-color: #ffe08a; }
+  .tool .ico { font-size: 20px; line-height: 1; }
+  .tool .key { font-size: 9px; color: #8fb4d8; font-weight: 600; }
+  .tool.active .key { color: #5a4a00; }
+  .sep { width: 2px; align-self: stretch; background: #2a4a6b; margin: 2px 4px; }
+  .btn {
+    padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 800; font-size: 12px;
+    border: 2px solid #33517a; background: #1b3350; color: #dceaff;
+  }
+  .btn:hover { background: #25456b; }
+  .btn.play { background: #2e7d32; border-color: #66bb6a; color: #fff; font-size: 14px; padding: 8px 14px; }
+  .btn.play.running { background: #b3541e; border-color: #ff9e64; }
+  .btn.danger { background: #6d1a1a; border-color: #a33; }
+  #windBox { display: flex; flex-direction: column; gap: 2px; font-size: 11px; font-weight: 700; color: #9fc3e8; }
+  #windBox input { width: 110px; accent-color: #35d6c5; }
+  #main { display: flex; flex: 1 1 auto; min-height: 0; }
+  #stage { flex: 1 1 auto; position: relative; min-width: 0; background: #060d18; display: flex; align-items: center; justify-content: center; }
+  #cv { display: block; width: 100%; height: auto; max-height: 100%; aspect-ratio: 16 / 9; cursor: crosshair; background: #0b1526; }
+  #modeBadge {
+    position: absolute; left: 12px; top: 10px; padding: 6px 12px; border-radius: 20px;
+    background: rgba(11, 21, 38, .85); border: 2px solid #ffd166; color: #ffd166;
+    font-weight: 800; font-size: 13px; pointer-events: none;
+  }
+  #hint {
+    position: absolute; right: 12px; bottom: 10px; padding: 6px 12px; border-radius: 14px;
+    background: rgba(11, 21, 38, .8); border: 1px solid #33517a; color: #cfe4ff;
+    font-weight: 700; font-size: 12px; pointer-events: none;
+  }
+  #toast {
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+    padding: 8px 16px; border-radius: 20px; background: rgba(20, 60, 30, .92);
+    border: 2px solid #66bb6a; color: #d8ffd8; font-weight: 800; font-size: 14px;
+    opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap;
+  }
+  aside {
+    flex: 0 0 228px; background: #0e1c30; border-left: 2px solid #2a4a6b;
+    padding: 12px; overflow-y: auto; font-size: 13px;
+  }
+  aside h2 { font-size: 14px; color: #ffd166; margin-bottom: 8px; letter-spacing: .5px; }
+  aside h3 { font-size: 12px; color: #7fd4c7; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 1px; }
+  .stat { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #25456b; }
+  .stat b { color: #fff; }
+  .goal { padding: 8px; border-radius: 8px; background: #13273f; border: 1px solid #2a4a6b; margin-bottom: 8px; }
+  .goal.done { border-color: #66bb6a; background: #14331c; }
+  .goal .gtitle { font-weight: 800; color: #fff; }
+  .goal .gdesc { color: #a9c6e4; font-size: 12px; margin-top: 2px; }
+  .goal .gstat { margin-top: 4px; font-weight: 800; color: #ffd166; font-size: 12px; }
+  .goal.done .gstat { color: #7be495; }
+  #help { color: #a9c6e4; font-size: 12px; line-height: 1.6; }
+  #help b { color: #dceaff; }
+  footer {
+    flex: 0 0 auto; display: flex; gap: 16px; align-items: center; padding: 6px 12px;
+    background: #0e1c30; border-top: 2px solid #2a4a6b; font-size: 12px; color: #9fc3e8;
+  }
+  footer b { color: #fff; }
+  #fps { margin-left: auto; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>⛵ PINISI BUILDER<small>PHYSICS SANDBOX • BUGIS BOATYARD</small></h1>
+    <div class="sep"></div>
+    <button class="tool active" data-tool="beam" title="Balok kayu — drag untuk menggambar, ujung menempel ke sambungan"><span class="ico">🪵</span>Balok<span class="key">1</span></button>
+    <button class="tool" data-tool="wheel" title="Roda — klik di ujung balok untuk memasang"><span class="ico">🛞</span>Roda<span class="key">2</span></button>
+    <button class="tool" data-tool="rope" title="Tali — drag dari satu titik ke titik lain"><span class="ico">🪢</span>Tali<span class="key">3</span></button>
+    <button class="tool" data-tool="weight" title="Pemberat besi — klik untuk menjatuhkan"><span class="ico">⚫</span>Pemberat<span class="key">4</span></button>
+    <button class="tool" data-tool="sail" title="Layar Pinisi — drag lebar layar, kain menangkap angin"><span class="ico">⛵</span>Layar<span class="key">5</span></button>
+    <button class="tool" data-tool="hull" title="Lambung perahu — klik di atas air"><span class="ico">🚣</span>Perahu<span class="key">6</span></button>
+    <button class="tool" data-tool="ball" title="Bola kayu — klik untuk menjatuhkan"><span class="ico">🔴</span>Bola<span class="key">7</span></button>
+    <button class="tool" data-tool="crate" title="Peti muatan — klik untuk menumpuk"><span class="ico">📦</span>Peti<span class="key">8</span></button>
+    <button class="tool" data-tool="erase" title="Hapus — klik part untuk menghapus"><span class="ico">🧽</span>Hapus<span class="key">9</span></button>
+    <div class="sep"></div>
+    <button class="btn play" id="playBtn">▶ PLAY</button>
+    <button class="btn" id="demoBtn" title="Bangun contoh jembatan + gerobak">Contoh</button>
+    <button class="btn danger" id="clearBtn" title="Hapus semua bangunan">Bersihkan</button>
+    <div id="windBox"><label>💨 Angin <span id="windVal">+6</span></label><input type="range" id="wind" min="-12" max="12" value="6" step="1"></div>
+  </header>
+  <div id="main">
+    <div id="stage">
+      <canvas id="cv" width="1280" height="720"></canvas>
+      <div id="modeBadge">🔨 MODE BUILD — gambar bangunanmu</div>
+      <div id="toast"></div>
+      <div id="hint">Bangun jembatan → tekan PLAY → bola sampai ke bendera 🏁</div>
+    </div>
+    <aside>
+      <h2>🏆 Tantangan Galangan</h2>
+      <div class="goal" id="goalBridge"><div class="gtitle">1 · Seberangi Jurang</div><div class="gdesc">Bangun jembatan dari pulau kiri ke pulau kanan, lalu dorong bola sampai ke bendera finis.</div><div class="gstat" id="goalBridgeStat">Bola belum sampai finis</div></div>
+      <div class="goal" id="goalTower"><div class="gtitle">2 · Jatuhkan Peti</div><div class="gdesc">Jatuhkan semua peti dari panggung kanan. Pemberat &amp; bola adalah palumu.</div><div class="gstat" id="goalTowerStat">0 / 4 peti jatuh</div></div>
+      <div class="goal" id="goalSail"><div class="gtitle">3 · Layar Pinisi</div><div class="gdesc">Rakit perahu + layar, biarkan angin membawanya melewati garis finis di laut.</div><div class="gstat" id="goalSailStat">Perahu belum berlayar</div></div>
+      <h3>📊 Skor Konstruksi</h3>
+      <div class="stat"><span>Part terpasang</span><b id="stParts">0</b></div>
+      <div class="stat"><span>Sambungan (joint)</span><b id="stJoints">0</b></div>
+      <div class="stat"><span>Sambungan patah</span><b id="stBroken">0</b></div>
+      <div class="stat"><span>Energi runtuh</span><b id="stEnergy">0</b></div>
+      <div class="stat"><span>Waktu simulasi</span><b id="stTime">0,0 dtk</b></div>
+      <div class="stat"><span>Status</span><b id="stStatus">BUILD</b></div>
+      <h3>⌨️ Kontrol</h3>
+      <div id="help">
+        <b>Drag</b> gambar balok / tali / layar<br>
+        <b>Klik</b> pasang roda, bola, peti, perahu<br>
+        <b>Seret part</b> saat PLAY untuk melempar<br>
+        <b>Spasi</b> play / jeda &nbsp; <b>G</b> grid<br>
+        <b>Ctrl+Z</b> urungkan &nbsp; <b>R</b> reset<br>
+        <b>1–9</b> ganti alat &nbsp; <b>Del</b> hapus part
+      </div>
+    </aside>
+  </div>
+  <footer>
+    <span>🪵 Kayu <b id="ftWood">0</b></span><span>🛞 Roda <b id="ftWheel">0</b></span>
+    <span>⛵ Layar <b id="ftSail">0</b></span><span>🚣 Perahu <b id="ftHull">0</b></span>
+    <span>💥 Hancur <b id="ftBreak">0</b> sambungan</span>
+    <span id="fps">60 fps</span>
+  </footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
